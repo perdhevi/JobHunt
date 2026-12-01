@@ -149,7 +149,7 @@ func dueReason(a *Application) string {
 		}
 		return "Overdue since " + fmtDay(a.NextDate) + ": " + step
 	}
-	if a.Stage == "applied" && a.NextDate == "" && a.Applied != "" {
+	if a.Stage == "applied" && a.NextDate == "" && a.Applied != "" && !skipNudge(a) {
 		if t, err := time.ParseInLocation("2006-01-02", a.Applied, time.Local); err == nil {
 			n, _ := time.ParseInLocation("2006-01-02", now, time.Local)
 			if d := int(n.Sub(t).Hours() / 24); d >= NudgeDays {
