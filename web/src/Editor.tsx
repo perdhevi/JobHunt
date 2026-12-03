@@ -2,9 +2,9 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError, Application, CheckResult, CreateResult, Doc, OUTCOMES, SKIP_REASONS, skipLabel, SOURCES, STAGES, taggedEmail, today } from "./api";
 import { FileField, FileSlot, resolveSlot, slotFrom } from "./FileField";
 
-type Draft = Pick<Application, "company" | "role" | "track" | "source" | "stage" | "outcome" | "applied" | "comp" | "nextStep" | "nextDate" | "contact" | "url" | "letterId" | "letterText" | "resumeId" | "notes" | "skipReason" | "skipNote" | "skipped">;
+type Draft = Pick<Application, "company" | "role" | "track" | "source" | "stage" | "outcome" | "applied" | "comp" | "nextStep" | "nextDate" | "contact" | "url" | "letterId" | "letterText" | "resumeId" | "notes" | "skipReason" | "skipNote" | "skipped" | "location" | "posted">;
 
-const blank: Draft = { company: "", role: "", track: "fulltime", source: "LinkedIn", stage: "applied", outcome: "", applied: today(), comp: "", nextStep: "", nextDate: "", contact: "", url: "", letterId: "", letterText: "", resumeId: "", notes: "", skipReason: "", skipNote: "", skipped: "" };
+const blank: Draft = { company: "", role: "", track: "fulltime", source: "LinkedIn", stage: "applied", outcome: "", applied: today(), comp: "", nextStep: "", nextDate: "", contact: "", url: "", letterId: "", letterText: "", resumeId: "", notes: "", skipReason: "", skipNote: "", skipped: "", location: "", posted: "" };
 
 interface Props {
   app: Application | null;
@@ -163,6 +163,8 @@ export function Editor({ app, docs, email, onClose, onOpenOther, onSaved, onChan
               {draft.skipped && <span className="hint">Skipped on {draft.skipped}.</span>}
             </fieldset>
           )}
+          <Field id="location" label="Location"><input id="location" placeholder="e.g. Jakarta, Remote (US only)" value={draft.location} onChange={(e) => set("location", e.target.value)} /></Field>
+          <Field id="posted" label="Job posted"><input id="posted" type="date" value={draft.posted} onChange={(e) => set("posted", e.target.value)} /></Field>
           <Field id="applied" label="Date applied"><input id="applied" type="date" value={draft.applied} onChange={(e) => set("applied", e.target.value)} /></Field>
           <Field id="comp" label="Salary / rate"><input id="comp" placeholder="e.g. $30/hr, $70–85k" value={draft.comp} onChange={(e) => set("comp", e.target.value)} /></Field>
           <Field id="nextStep" label="Next step" full><input id="nextStep" placeholder="e.g. Send follow-up to recruiter" value={draft.nextStep} onChange={(e) => set("nextStep", e.target.value)} /></Field>
@@ -219,8 +221,8 @@ export function Editor({ app, docs, email, onClose, onOpenOther, onSaved, onChan
 }
 
 function pick(a: Application): Draft {
-  const { company, role, track, source, stage, outcome, applied, comp, nextStep, nextDate, contact, url, letterId, letterText, resumeId, notes, skipReason, skipNote, skipped } = a;
-  return { company, role, track, source, stage, outcome, applied, comp, nextStep, nextDate, contact, url, letterId, letterText, resumeId, notes, skipReason, skipNote, skipped };
+  const { company, role, track, source, stage, outcome, applied, comp, nextStep, nextDate, contact, url, letterId, letterText, resumeId, notes, skipReason, skipNote, skipped, location, posted } = a;
+  return { company, role, track, source, stage, outcome, applied, comp, nextStep, nextDate, contact, url, letterId, letterText, resumeId, notes, skipReason, skipNote, skipped, location, posted };
 }
 
 function Field({ id, label, full, children }: { id: string; label: string; full?: boolean; children: React.ReactNode }) {

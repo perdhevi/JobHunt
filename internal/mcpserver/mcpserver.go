@@ -140,6 +140,8 @@ type addIn struct {
 	SkipReason      string `json:"skip_reason,omitempty" jsonschema:"with stage skipped: rate, location, timezone, seniority, language, not_interested or other"`
 	SkipNote        string `json:"skip_note,omitempty" jsonschema:"with stage skipped: why, in the user's words; required for other"`
 	Comp            string `json:"comp,omitempty" jsonschema:"salary or rate"`
+	Location        string `json:"location,omitempty" jsonschema:"where the job is, as the post states it, such as Jakarta, Indonesia or Remote (US only)"`
+	Posted          string `json:"posted,omitempty" jsonschema:"day the job post went up, YYYY-MM-DD, if the post shows it"`
 	Contact         string `json:"contact,omitempty" jsonschema:"contact name and title"`
 	NextStep        string `json:"next_step,omitempty" jsonschema:"next action"`
 	NextDate        string `json:"next_date,omitempty" jsonschema:"next action due date, YYYY-MM-DD"`
@@ -156,7 +158,8 @@ func (h *handlers) add(ctx context.Context, _ *mcp.CallToolRequest, in addIn) (*
 	}
 	r, err := h.s.Create(ctx, store.Application{Company: in.Company, Role: in.Role, URL: in.URL, Track: in.Track,
 		Source: in.Source, Stage: in.Stage, Comp: in.Comp, Contact: in.Contact, NextStep: in.NextStep, NextDate: in.NextDate,
-		Notes: in.Notes, LetterID: in.LetterID, ResumeID: in.ResumeID, SkipReason: in.SkipReason, SkipNote: in.SkipNote}, mode)
+		Notes: in.Notes, LetterID: in.LetterID, ResumeID: in.ResumeID, SkipReason: in.SkipReason, SkipNote: in.SkipNote,
+		Location: in.Location, Posted: in.Posted}, mode)
 	return nil, r, err
 }
 
@@ -194,6 +197,8 @@ type updateIn struct {
 	NextStep    *string `json:"next_step,omitempty" jsonschema:"next action"`
 	NextDate    *string `json:"next_date,omitempty" jsonschema:"next action due date, YYYY-MM-DD, or empty to clear"`
 	Comp        *string `json:"comp,omitempty" jsonschema:"salary or rate"`
+	Location    *string `json:"location,omitempty" jsonschema:"where the job is, as the post states it"`
+	Posted      *string `json:"posted,omitempty" jsonschema:"day the job post went up, YYYY-MM-DD, or empty to clear"`
 	Contact     *string `json:"contact,omitempty" jsonschema:"contact name and title"`
 	URL         *string `json:"url,omitempty" jsonschema:"job post link"`
 	Notes       *string `json:"notes,omitempty" jsonschema:"replaces all notes"`
@@ -207,7 +212,7 @@ func (h *handlers) update(ctx context.Context, _ *mcp.CallToolRequest, in update
 			src *string
 		}{{&a.Stage, in.Stage}, {&a.Outcome, in.Outcome}, {&a.NextStep, in.NextStep}, {&a.NextDate, in.NextDate},
 			{&a.Comp, in.Comp}, {&a.Contact, in.Contact}, {&a.URL, in.URL}, {&a.Notes, in.Notes},
-			{&a.SkipReason, in.SkipReason}, {&a.SkipNote, in.SkipNote}} {
+			{&a.SkipReason, in.SkipReason}, {&a.SkipNote, in.SkipNote}, {&a.Location, in.Location}, {&a.Posted, in.Posted}} {
 			if f.src != nil {
 				*f.dst = *f.src
 			}

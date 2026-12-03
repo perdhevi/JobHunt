@@ -190,6 +190,17 @@ CREATE TABLE skill_goals (
   goal  TEXT NOT NULL,
   due   TEXT NOT NULL DEFAULT ''
 );
+`, `
+-- Where the job is, and the day its post went up, so the board can tell local
+-- jobs from overseas ones and sort by how fresh a post is. Cards that came
+-- from Job Radar take both from their lead.
+ALTER TABLE applications ADD COLUMN location TEXT NOT NULL DEFAULT '';
+ALTER TABLE applications ADD COLUMN posted TEXT NOT NULL DEFAULT ''; -- YYYY-MM-DD
+UPDATE applications SET
+  location = COALESCE((SELECT l.location FROM radar_leads l WHERE l.application_id = applications.id
+    AND l.location <> '' AND l.location <> '(not stated)' LIMIT 1), ''),
+  posted = COALESCE((SELECT l.posted FROM radar_leads l WHERE l.application_id = applications.id
+    AND l.posted > '1990' LIMIT 1), '');
 `}
 
 // Sentinel errors, mapped to HTTP statuses and MCP results by the callers.

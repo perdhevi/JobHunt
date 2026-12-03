@@ -55,6 +55,8 @@ export interface Application {
   skipReason: string;
   skipNote: string;
   skipped: string;
+  location: string; // as the post states it
+  posted: string; // YYYY-MM-DD, the day the post went up
   version: number;
   createdAt: number;
   updatedAt: number;
@@ -347,4 +349,26 @@ export const fmtDay = (s: string) => (s ? new Date(s + "T00:00:00").toLocaleDate
 export function taggedEmail(base: string, ref: string) {
   const m = (base || "").trim().match(/^([^@+\s]+)(?:\+[^@]*)?@([^@\s]+)$/);
   return m ? `${m[1]}+${ref}@${m[2]}` : "";
+}
+
+// Where a job sits relative to home. "local" is Indonesia; anything else that
+// names a place, including "Remote" without a country, is "abroad".
+export type Region = "local" | "abroad" | "unknown";
+
+const LOCAL = /indonesia|indo|jakarta|jabodetabek|bandung|surabaya|yogyakarta|jogja|semarang|medan|bali|denpasar|tangerang|bekasi|depok|bogor|makassar|malang|batam|wib/i;
+
+export function region(location: string): Region {
+  const l = location.trim();
+  if (!l) return "unknown";
+  return LOCAL.test(l) ? "local" : "abroad";
+}
+
+export const REGION_LABEL: Record<Region, string> = { local: "Indonesia", abroad: "Worldwide / abroad", unknown: "Location unknown" };
+
+// The day a card counts from when sorting by age: when the post went up, or,
+// without that, when it was added here.
+export function openedDay(a: Pick<Application, "posted" | "createdAt">) {
+  if (a.posted) return a.posted;
+  const d = new Date(a.createdAt);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

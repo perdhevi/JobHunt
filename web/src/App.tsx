@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { api, Application, Doc, OUTCOMES, Settings, Skip, skipLabel, STAGES } from "./api";
+import { api, Application, Doc, OUTCOMES, region, Settings, Skip, skipLabel, STAGES } from "./api";
 import { Board, CardBody } from "./Board";
 import { Editor } from "./Editor";
 import { Documents } from "./Documents";
@@ -50,6 +50,9 @@ export default function App() {
   const [skipping, setSkipping] = useState<Application | null>(null);
   const [view, setView] = useState<View>(() => (loadPref("jh-view") === "radar" ? "radar" : "board"));
   const [showSkipped, setShowSkipped] = useState(() => loadPref("jh-skipped") === "1");
+  // Most jobs go through an ATS with no one to chase, so the follow-up list
+  // starts folded; opening it is remembered.
+  const [dueOpen, setDueOpen] = useState(() => loadPref("jh-due-open") === "1");
 
   const refresh = useCallback(async () => {
     try {
@@ -175,12 +178,24 @@ export default function App() {
         <Stat k="In flight" v={stats.inFlight} h="applied, not yet closed" />
         <Stat k="Interviews" v={stats.interviews} h="active loops" />
         <Stat k="Response rate" v={stats.rate} h={`${stats.replied} of ${stats.sent} sent got a reply`} />
-        <Stat k="Follow-ups due" v={stats.due.length} h={stats.due.length ? "see list below" : "nothing waiting"} alert={stats.due.length > 0} />
+        <Stat k="Follow-ups due" v={stats.due.length} h={stats.due.length ? (dueOpen ? "listed below" : "open the list below") : "nothing waiting"} alert={stats.due.length > 0} />
       </section>
 
       {stats.due.length > 0 && (
-        <section className="due">
-          <h2>Needs attention</h2>
+        <details
+          className="due"
+          open={dueOpen}
+          onToggle={(e) => {
+            const open = (e.currentTarget as HTMLDetailsElement).open;
+            setDueOpen(open);
+            savePref("jh-due-open", open ? "1" : "0");
+          }}
+        >
+          <summary>
+            <h2>Needs attention</h2>
+            <span className="n">{stats.due.length}</span>
+            <span className="peek">{dueOpen ? "Hide" : stats.due.slice(0, 3).map((a) => a.company).join(", ") + (stats.due.length > 3 ? ` and ${stats.due.length - 3} more` : "")}</span>
+          </summary>
           <ul>
             {stats.due.map((a) => (
               <li key={a.id}>
@@ -189,7 +204,7 @@ export default function App() {
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       <div className="bar">
@@ -235,7 +250,7 @@ export default function App() {
 
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
         <Board apps={visible} docs={docs} onOpen={(id) => setEditor({ id })} showSkipped={showSkipped || dragging !== null} />
-        <DragOverlay dropAnimation={null}>{dragging && <div className="card overlay"><CardBody a={dragging} docs={docs} /></div>}</DragOverlay>
+        <DragOverlay dropAnimation={null}>{dragging && <div className={"card overlay reg-" + region(dragging.location)}><CardBody a={dragging} docs={docs} /></div>}</DragOverlay>
       </DndContext>
       </>
       )}

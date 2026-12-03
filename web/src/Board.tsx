@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { Application, daysSince, Doc, fmtDay, skipLabel, STAGES, today } from "./api";
+import { Application, daysSince, Doc, fmtDay, openedDay, region, Region, REGION_LABEL, skipLabel, STAGES, today } from "./api";
 
 // webLink returns the job link only if it's http(s). The server refuses other
 // schemes, and this also covers records saved before it did: React 18 still
@@ -18,18 +19,91 @@ export function docName(docs: Doc[], id: string) {
   return docs.find((d) => d.id === id)?.name ?? "(deleted version)";
 }
 
+// How one column orders and narrows its cards. Saved per column.
+type SortKey = "opened-new" | "opened-old" | "next" | "updated" | "company";
+type RegionFilter = "all" | Region;
+interface ColView {
+  sort: SortKey;
+  region: RegionFilter;
+}
+
+const DEFAULT_VIEW: ColView = { sort: "opened-new", region: "all" };
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "opened-new", label: "Newest post first" },
+  { key: "opened-old", label: "Oldest post first" },
+  { key: "next", label: "Next step due" },
+  { key: "updated", label: "Recently updated" },
+  { key: "company", label: "Company A–Z" },
+];
+
+const REGIONS: RegionFilter[] = ["all", "local", "abroad", "unknown"];
+
+const VIEWS_KEY = "jh-colviews";
+
+function loadViews(): Record<string, ColView> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(VIEWS_KEY) || "{}");
+    const out: Record<string, ColView> = {};
+    for (const [k, v] of Object.entries(raw ?? {})) {
+      const c = v as Partial<ColView>;
+      out[k] = {
+        sort: SORTS.some((x) => x.key === c.sort) ? (c.sort as SortKey) : DEFAULT_VIEW.sort,
+        region: REGIONS.includes(c.region as RegionFilter) ? (c.region as RegionFilter) : DEFAULT_VIEW.region,
+      };
+    }
+    return out;
+  } catch {
+    return {}; // storage blocked or garbled
+  }
+}
+
+function saveViews(v: Record<string, ColView>) {
+  try {
+    localStorage.setItem(VIEWS_KEY, JSON.stringify(v));
+  } catch {
+    /* storage may be blocked */
+  }
+}
+
+function sorter(key: SortKey) {
+  const opened = (x: Application, y: Application) => openedDay(x).localeCompare(openedDay(y)) || x.createdAt - y.createdAt;
+  switch (key) {
+    case "opened-old":
+      return opened;
+    case "next":
+      return (x: Application, y: Application) => (x.nextDate || "9999").localeCompare(y.nextDate || "9999") || y.updatedAt - x.updatedAt;
+    case "updated":
+      return (x: Application, y: Application) => y.updatedAt - x.updatedAt;
+    case "company":
+      return (x: Application, y: Application) => x.company.localeCompare(y.company, undefined, { sensitivity: "base" }) || x.role.localeCompare(y.role);
+    default:
+      return (x: Application, y: Application) => opened(y, x);
+  }
+}
+
 export function Board({ apps, docs, onOpen, showSkipped }: { apps: Application[]; docs: Doc[]; onOpen: (id: string) => void; showSkipped: boolean }) {
   const stages = STAGES.filter((s) => showSkipped || s.id !== "skipped");
+  const [views, setViews] = useState(loadViews);
+  const setView = (id: string, v: ColView) => {
+    const next = { ...views, [id]: v };
+    setViews(next);
+    saveViews(next);
+  };
   return (
     <div className="board-scroll">
       <div className="board" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(220px, 1fr))`, minWidth: stages.length * 230 }}>
         {stages.map((s) => {
-          const items = apps
-            .filter((a) => a.stage === s.id)
-            .sort((x, y) => (x.nextDate || "9999").localeCompare(y.nextDate || "9999") || y.updatedAt - x.updatedAt);
+          const view = views[s.id] ?? DEFAULT_VIEW;
+          const all = apps.filter((a) => a.stage === s.id);
+          const items = all.filter((a) => view.region === "all" || region(a.location) === view.region).sort(sorter(view.sort));
           return (
-            <Column key={s.id} id={s.id} name={s.name} count={items.length}>
-              {items.length ? items.map((a) => <Card key={a.id} a={a} docs={docs} onOpen={onOpen} />) : <div className="empty">Nothing here</div>}
+            <Column key={s.id} id={s.id} name={s.name} shown={items.length} total={all.length} view={view} onView={(v) => setView(s.id, v)}>
+              {items.length ? (
+                items.map((a) => <Card key={a.id} a={a} docs={docs} onOpen={onOpen} />)
+              ) : (
+                <div className="empty">{all.length ? "No cards match this filter" : "Nothing here"}</div>
+              )}
             </Column>
           );
         })}
@@ -38,14 +112,47 @@ export function Board({ apps, docs, onOpen, showSkipped }: { apps: Application[]
   );
 }
 
-function Column({ id, name, count, children }: { id: string; name: string; count: number; children: React.ReactNode }) {
+function Column({ id, name, shown, total, view, onView, children }: { id: string; name: string; shown: number; total: number; view: ColView; onView: (v: ColView) => void; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
+  const [open, setOpen] = useState(false);
+  const custom = view.sort !== DEFAULT_VIEW.sort || view.region !== DEFAULT_VIEW.region;
+  const ctlId = `colctl-${id}`;
   return (
     <div ref={setNodeRef} className={"col" + (isOver ? " over" : "")}>
       <div className="col-h">
         <b>{name}</b>
-        <span className="n">{count}</span>
+        <span className="col-hr">
+          <span className="n">{shown === total ? total : `${shown}/${total}`}</span>
+          <button
+            type="button"
+            className={"colbtn" + (custom ? " on" : "")}
+            aria-expanded={open}
+            aria-controls={ctlId}
+            title={`Sort and filter ${name}`}
+            aria-label={`Sort and filter ${name}`}
+            onClick={() => setOpen((o) => !o)}
+          >
+            ⇅
+          </button>
+        </span>
       </div>
+      {open && (
+        <div className="colctl" id={ctlId}>
+          <label>
+            <span>Sort</span>
+            <select value={view.sort} onChange={(e) => onView({ ...view, sort: e.target.value as SortKey })}>
+              {SORTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Show</span>
+            <select value={view.region} onChange={(e) => onView({ ...view, region: e.target.value as RegionFilter })}>
+              {REGIONS.map((r) => <option key={r} value={r}>{r === "all" ? "All locations" : REGION_LABEL[r]}</option>)}
+            </select>
+          </label>
+          {custom && <button type="button" className="linkbtn" onClick={() => onView(DEFAULT_VIEW)}>Reset</button>}
+        </div>
+      )}
       {children}
     </div>
   );
@@ -56,7 +163,7 @@ function Card({ a, docs, onOpen }: { a: Application; docs: Doc[]; onOpen: (id: s
   return (
     <div
       ref={setNodeRef}
-      className={"card" + (isDragging ? " dragging" : "")}
+      className={"card reg-" + region(a.location) + (isDragging ? " dragging" : "")}
       onClick={() => onOpen(a.id)}
       onKeyDown={(e) => {
         if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
@@ -79,6 +186,7 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
   const letter = docName(docs, a.letterId);
   const resume = docName(docs, a.resumeId);
   const link = webLink(a.url);
+  const reg = region(a.location);
   return (
     <>
       <div className="card-h">
@@ -102,6 +210,11 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
         )}
       </div>
       <div className="chips">
+        {a.location && (
+          <span className={"chip loc " + reg} title={`${REGION_LABEL[reg]}: ${a.location}`}>
+            {reg === "local" ? "📍" : "🌐"} {a.location}
+          </span>
+        )}
         <span className={"chip " + (a.track === "fulltime" ? "ft" : "up")}>{a.track === "fulltime" ? "Full-time" : "Contract"}</span>
         {a.source && <span className="chip">{a.source}</span>}
         {a.outcome && <span className={"chip " + (a.outcome === "Accepted" ? "ft" : "bad")}>{a.outcome}</span>}
@@ -120,7 +233,7 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
       </div>
       {a.stage === "skipped" && a.skipNote && <div className="skipnote">{a.skipNote}</div>}
       <div className="meta">
-        <span>{a.stage === "skipped" ? "Skipped " + fmtDay(a.skipped) : a.applied ? "Applied " + fmtDay(a.applied) : "Not applied yet"}</span>
+        <span>{a.stage === "skipped" ? "Skipped " + fmtDay(a.skipped) : a.applied ? "Applied " + fmtDay(a.applied) : a.posted ? "Posted " + fmtDay(a.posted) : "Not applied yet"}</span>
         <span>{d != null && a.stage !== "closed" && a.stage !== "skipped" ? d + "d" : ""}</span>
       </div>
       <div className="ref">+{a.ref}</div>
