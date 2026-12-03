@@ -53,6 +53,9 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,4vw,36px);let
 .seg{display:inline-flex;background:var(--sunk);border-radius:9px;padding:3px;gap:2px;flex-wrap:wrap}
 .seg button{border:0;background:transparent;border-radius:7px;padding:6px 12px;color:var(--muted);font-weight:500}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.searchbox{display:flex;flex:1 1 260px;max-width:420px}
+.searchbox select{border:1px solid var(--line);border-right:0;background:var(--surface);border-radius:8px 0 0 8px;padding:7px 8px;color:var(--muted)}
+.searchbox .search{max-width:none;border-radius:0 8px 8px 0;min-width:0}
 .search{flex:1 1 200px;max-width:320px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 11px}
 
 .due{background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:10px;padding:12px 14px;margin-bottom:18px}

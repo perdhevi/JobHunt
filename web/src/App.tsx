@@ -35,6 +35,19 @@ function loadTrack(): Track {
   return t === "fulltime" || t === "contract" || t === "freelance" ? t : "all";
 }
 
+// Search looks everywhere by default; the picker narrows it to one field.
+// Pasting a +ref address still finds its record whatever the picker says.
+const SEARCH_FIELDS = [
+  { id: "any", label: "Anywhere" },
+  { id: "company", label: "Company" },
+  { id: "role", label: "Role" },
+  { id: "notes", label: "Notes" },
+  { id: "contact", label: "Contact" },
+  { id: "source", label: "Source" },
+  { id: "location", label: "Location" },
+] as const;
+type SearchField = (typeof SEARCH_FIELDS)[number]["id"];
+
 export default function App() {
   const [apps, setApps] = useState<Application[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
@@ -43,6 +56,10 @@ export default function App() {
   const [build, setBuild] = useState<BuildInfo | null>(null);
   const [track, setTrack] = useState<Track>(loadTrack);
   const [query, setQuery] = useState("");
+  const [field, setField] = useState<SearchField>(() => {
+    const f = loadPref("jh-search-field");
+    return SEARCH_FIELDS.some((x) => x.id === f) ? (f as SearchField) : "any";
+  });
   const [status, setStatus] = useState({ msg: "Connecting…", err: false });
   const [editor, setEditor] = useState<{ id: string | null } | null>(null);
   const [panel, setPanel] = useState<"docs" | "export" | "settings" | null>(null);
@@ -86,12 +103,12 @@ export default function App() {
     const q = query.trim().toLowerCase();
     const ref = q.match(/\+([0-9a-z]{4,12})@/)?.[1];
     if (ref) return apps.filter((a) => a.ref === ref);
+    const haystack = (a: Application) =>
+      field === "any" ? [a.company, a.role, a.notes, a.contact, a.source, a.location, a.ref].join(" ") : a[field];
     return apps.filter(
-      (a) =>
-        (track === "all" || a.track === track) &&
-        (!q || [a.company, a.role, a.notes, a.contact, a.source, a.ref].join(" ").toLowerCase().includes(q)),
+      (a) => (track === "all" || a.track === track) && (!q || haystack(a).toLowerCase().includes(q)),
     );
-  }, [apps, track, query]);
+  }, [apps, track, query, field]);
 
   const stats = useMemo(() => {
     const sent = visible.filter((a) => a.sent);
@@ -236,14 +253,29 @@ export default function App() {
             </button>
           ))}
         </div>
-        <input
-          className="search"
-          type="search"
-          placeholder="Search company, role, notes, or paste a +ref address"
-          aria-label="Search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="searchbox">
+          <select
+            aria-label="Search in"
+            value={field}
+            onChange={(e) => {
+              const f = e.target.value as SearchField;
+              setField(f);
+              savePref("jh-search-field", f);
+            }}
+          >
+            {SEARCH_FIELDS.map((f) => (
+              <option key={f.id} value={f.id}>{f.label}</option>
+            ))}
+          </select>
+          <input
+            className="search"
+            type="search"
+            placeholder={field === "any" ? "Search company, role, notes, or paste a +ref address" : `Search ${SEARCH_FIELDS.find((f) => f.id === field)?.label.toLowerCase()}`}
+            aria-label="Search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
         <label className="check toggle">
           <input
             type="checkbox"
