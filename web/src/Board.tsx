@@ -66,6 +66,26 @@ function saveViews(v: Record<string, ColView>) {
   }
 }
 
+// Lanes the user folded away, by stage id. Saved across visits.
+const HIDDEN_KEY = "jh-hidden-lanes";
+
+function loadHidden(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHidden(v: string[]) {
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(v));
+  } catch {
+    /* storage may be blocked */
+  }
+}
+
 function sorter(key: SortKey) {
   const opened = (x: Application, y: Application) => openedDay(x).localeCompare(openedDay(y)) || x.createdAt - y.createdAt;
   switch (key) {
@@ -90,15 +110,29 @@ export function Board({ apps, docs, onOpen, showSkipped }: { apps: Application[]
     setViews(next);
     saveViews(next);
   };
+  const [hidden, setHidden] = useState(loadHidden);
+  const toggleLane = (id: string) => {
+    const next = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id];
+    setHidden(next);
+    saveHidden(next);
+  };
+  const folded = (id: string) => hidden.includes(id);
+  const open = stages.filter((s) => !folded(s.id)).length;
   return (
     <div className="board-scroll">
-      <div className="board" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(220px, 1fr))`, minWidth: stages.length * 230 }}>
+      <div
+        className="board"
+        style={{
+          gridTemplateColumns: stages.map((s) => (folded(s.id) ? "40px" : "minmax(220px, 1fr)")).join(" "),
+          minWidth: open * 232 + (stages.length - open) * 52,
+        }}
+      >
         {stages.map((s) => {
           const view = views[s.id] ?? DEFAULT_VIEW;
           const all = apps.filter((a) => a.stage === s.id);
           const items = all.filter((a) => view.region === "all" || region(a.location) === view.region).sort(sorter(view.sort));
           return (
-            <Column key={s.id} id={s.id} name={s.name} shown={items.length} total={all.length} view={view} onView={(v) => setView(s.id, v)}>
+            <Column key={s.id} id={s.id} name={s.name} shown={items.length} total={all.length} view={view} onView={(v) => setView(s.id, v)} folded={folded(s.id)} onFold={() => toggleLane(s.id)}>
               {items.length ? (
                 items.map((a) => <Card key={a.id} a={a} docs={docs} onOpen={onOpen} />)
               ) : (
@@ -112,11 +146,22 @@ export function Board({ apps, docs, onOpen, showSkipped }: { apps: Application[]
   );
 }
 
-function Column({ id, name, shown, total, view, onView, children }: { id: string; name: string; shown: number; total: number; view: ColView; onView: (v: ColView) => void; children: React.ReactNode }) {
+function Column({ id, name, shown, total, view, onView, folded, onFold, children }: { id: string; name: string; shown: number; total: number; view: ColView; onView: (v: ColView) => void; folded: boolean; onFold: () => void; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   const [open, setOpen] = useState(false);
   const custom = view.sort !== DEFAULT_VIEW.sort || view.region !== DEFAULT_VIEW.region;
   const ctlId = `colctl-${id}`;
+  if (folded) {
+    // Still a drop target, so a card can be dragged onto a folded lane.
+    return (
+      <div ref={setNodeRef} className={"col folded" + (isOver ? " over" : "")}>
+        <button type="button" className="col-unfold" title={`Show ${name}`} aria-label={`Show ${name} lane (${total} cards)`} onClick={onFold}>
+          <span className="n">{total}</span>
+          <b>{name}</b>
+        </button>
+      </div>
+    );
+  }
   return (
     <div ref={setNodeRef} className={"col" + (isOver ? " over" : "")}>
       <div className="col-h">
@@ -133,6 +178,9 @@ function Column({ id, name, shown, total, view, onView, children }: { id: string
             onClick={() => setOpen((o) => !o)}
           >
             ⇅
+          </button>
+          <button type="button" className="colbtn" title={`Hide ${name}`} aria-label={`Hide ${name} lane`} onClick={onFold}>
+            ‹
           </button>
         </span>
       </div>
@@ -190,9 +238,9 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
   return (
     <>
       <div className="card-h">
-        <div>
+        <div className="card-t">
           <div className="co">{a.company}</div>
-          <div className="ro">{a.role}</div>
+          <div className="ro clamp2" title={a.role}>{a.role}</div>
         </div>
         {link && (
           <a
@@ -216,7 +264,7 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
           </span>
         )}
         <span className={"chip " + (a.track === "fulltime" ? "ft" : a.track === "freelance" ? "fl" : "up")}>{TRACK_LABEL[a.track]}</span>
-        {a.source && <span className="chip">{a.source}</span>}
+        {a.source && <span className="chip" title={a.source}>{a.source}</span>}
         {a.outcome && <span className={"chip " + (a.outcome === "Accepted" ? "ft" : "bad")}>{a.outcome}</span>}
         {a.stage === "skipped" && <span className="chip bad">{skipLabel(a.skipReason)}</span>}
         {a.due && !late && <span className="chip warn">Follow up</span>}
@@ -231,9 +279,9 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
           </span>
         )}
       </div>
-      {a.stage === "skipped" && a.skipNote && <div className="skipnote">{a.skipNote}</div>}
+      {a.stage === "skipped" && a.skipNote && <div className="skipnote clamp" title={a.skipNote}>{a.skipNote}</div>}
       <div className="meta">
-        <span>{a.stage === "skipped" ? "Skipped " + fmtDay(a.skipped) : a.applied ? "Applied " + fmtDay(a.applied) : a.posted ? "Posted " + fmtDay(a.posted) : "Not applied yet"}</span>
+        <span>{a.stage === "skipped" ? "Skipped " + shortDay(a.skipped) : a.applied ? "Applied " + shortDay(a.applied) : a.posted ? "Posted " + shortDay(a.posted) : "Not applied yet"}</span>
         <span>{d != null && a.stage !== "closed" && a.stage !== "skipped" ? d + "d" : ""}</span>
       </div>
       <div className="ref">
@@ -243,12 +291,12 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
         </span>
       </div>
       {(a.nextStep || a.nextDate) && (
-        <div className={"next" + (late ? " late" : "")}>
+        <div className={"next clamp" + (late ? " late" : "")} title={a.nextStep || undefined}>
           {a.nextStep || "Next step"}
-          {a.nextDate && <> · <span className="d">{fmtDay(a.nextDate)}</span></>}
+          {a.nextDate && <> · <span className="d">{shortDay(a.nextDate)}</span></>}
         </div>
       )}
-      {a.comp && <div className="meta"><span>{a.comp}</span></div>}
+      {a.comp && <div className="comp clamp" title={a.comp}>{a.comp}</div>}
     </>
   );
 }
