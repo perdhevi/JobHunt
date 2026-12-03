@@ -104,6 +104,8 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,4vw,36px);let
 .f label{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
 .f input,.f select,.f textarea{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:7px 9px;width:100%}
 .f textarea{min-height:90px;resize:vertical}
+.url-row{display:flex;align-items:center;gap:6px}
+.url-row .post-link{width:32px;height:32px;margin:0;font-size:16px;border:1px solid var(--line)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:4px}
 .actions .r{display:flex;gap:8px;flex-wrap:wrap}
 .confirm{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}

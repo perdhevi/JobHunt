@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError, Application, CheckResult, CreateResult, Doc, OUTCOMES, SKIP_REASONS, skipLabel, SOURCES, STAGES, taggedEmail, today } from "./api";
 import { FileField, FileSlot, resolveSlot, slotFrom } from "./FileField";
+import { webLink } from "./Board";
 
 type Draft = Pick<Application, "company" | "role" | "track" | "source" | "stage" | "outcome" | "applied" | "comp" | "nextStep" | "nextDate" | "contact" | "url" | "letterId" | "letterText" | "resumeId" | "notes" | "skipReason" | "skipNote" | "skipped" | "location" | "posted">;
 
@@ -171,7 +172,14 @@ export function Editor({ app, docs, email, onClose, onOpenOther, onSaved, onChan
           <Field id="nextStep" label="Next step" full><input id="nextStep" placeholder="e.g. Send follow-up to recruiter" value={draft.nextStep} onChange={(e) => set("nextStep", e.target.value)} /></Field>
           <Field id="nextDate" label="Next step due"><input id="nextDate" type="date" value={draft.nextDate} onChange={(e) => set("nextDate", e.target.value)} /></Field>
           <Field id="contact" label="Contact"><input id="contact" placeholder="Name, title" value={draft.contact} onChange={(e) => set("contact", e.target.value)} /></Field>
-          <Field id="url" label="Job post link" full><input id="url" type="url" placeholder="https://" value={draft.url} onChange={(e) => set("url", e.target.value)} onBlur={liveCheck} /></Field>
+          <Field id="url" label="Job post link" full>
+            <div className="url-row">
+              <input id="url" type="url" placeholder="https://" value={draft.url} onChange={(e) => set("url", e.target.value)} onBlur={liveCheck} />
+              {webLink(draft.url.trim()) && (
+                <a className="post-link" href={webLink(draft.url.trim())} target="_blank" rel="noopener noreferrer" title="Open job post" aria-label="Open job post in a new tab">↗</a>
+              )}
+            </div>
+          </Field>
 
           <fieldset className="sent">
             <legend>Cover letter sent</legend>
