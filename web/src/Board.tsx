@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { Application, daysSince, Doc, fmtDay, openedDay, region, Region, REGION_LABEL, skipLabel, STAGES, today } from "./api";
+import { Application, daysSince, Doc, fmtDay, openedDay, region, Region, REGION_LABEL, skipLabel, STAGES, today, TRACK_LABEL } from "./api";
 
 // webLink returns the job link only if it's http(s). The server refuses other
 // schemes, and this also covers records saved before it did: React 18 still
@@ -215,7 +215,7 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
             {reg === "local" ? "📍" : "🌐"} {a.location}
           </span>
         )}
-        <span className={"chip " + (a.track === "fulltime" ? "ft" : "up")}>{a.track === "fulltime" ? "Full-time" : "Contract"}</span>
+        <span className={"chip " + (a.track === "fulltime" ? "ft" : a.track === "freelance" ? "fl" : "up")}>{TRACK_LABEL[a.track]}</span>
         {a.source && <span className="chip">{a.source}</span>}
         {a.outcome && <span className={"chip " + (a.outcome === "Accepted" ? "ft" : "bad")}>{a.outcome}</span>}
         {a.stage === "skipped" && <span className="chip bad">{skipLabel(a.skipReason)}</span>}

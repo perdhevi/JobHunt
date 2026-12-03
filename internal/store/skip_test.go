@@ -120,3 +120,46 @@ func TestMigrationAddsSkippedStage(t *testing.T) {
 		t.Errorf("skipped stage refused after migrating: %v", err)
 	}
 }
+
+// A database from before the freelance track moves Upwork contract cards to
+// freelance, leaves other contract cards alone, and accepts the new track.
+func TestMigrationAddsFreelanceTrack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range migrations[:5] {
+		if _, err := db.Exec(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(`PRAGMA user_version = 5;
+		INSERT INTO applications (id, ref, company, role, track, source, stage, url_key, location, created_at, updated_at) VALUES
+		('u1', 'up0001', 'Client A', 'RAG build', 'contract', 'Upwork', 'applied', '', 'Remote', 1, 1),
+		('u2', 'up0002', 'Client B', 'Agent fix', 'contract', 'Other', 'applied', 'upwork:~0123456789abcdef', '', 1, 1),
+		('c1', 'ct0001', 'Agency', 'Contract SRE', 'contract', 'LinkedIn', 'applied', 'agency.com/1', '', 1, 1),
+		('f1', 'ft0001', 'Acme', 'SRE', 'fulltime', 'Upwork', 'saved', '', '', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	for ref, want := range map[string]string{"up0001": "freelance", "up0002": "freelance", "ct0001": "contract", "ft0001": "fulltime"} {
+		a, err := s.GetApplication(ctx, ref)
+		if err != nil || a.Track != want {
+			t.Errorf("%s: track %q, want %q (%v)", ref, a.Track, want, err)
+		}
+	}
+	if a, _ := s.GetApplication(ctx, "up0001"); a.Location != "Remote" {
+		t.Errorf("location lost in migration: %q", a.Location)
+	}
+	if res, err := s.Create(ctx, Application{Company: "Client C", Role: "Bot", Track: "freelance"}, CreateStrict); err != nil || !res.Created {
+		t.Errorf("freelance track refused: %+v %v", res, err)
+	}
+}

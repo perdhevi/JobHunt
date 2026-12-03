@@ -177,8 +177,8 @@ func (a *Application) clean() error {
 	if a.Track == "" {
 		a.Track = "fulltime"
 	}
-	if a.Track != "fulltime" && a.Track != "contract" {
-		return fmt.Errorf("%w: track must be fulltime or contract", ErrInvalid)
+	if a.Track != "fulltime" && a.Track != "contract" && a.Track != "freelance" {
+		return fmt.Errorf("%w: track must be fulltime, contract or freelance", ErrInvalid)
 	}
 	if a.Stage == "" {
 		a.Stage = "saved"

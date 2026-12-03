@@ -21,6 +21,7 @@ export const SKIP_REASONS = [
 
 export const skipLabel = (key: string) => SKIP_REASONS.find((r) => r.key === key)?.label ?? key;
 
+export const TRACK_LABEL: Record<Application["track"], string> = { fulltime: "Full-time", contract: "Contract", freelance: "Freelance" };
 export const SOURCES = ["LinkedIn", "Upwork", "We Work Remotely", "Company site", "Referral", "Recruiter inbound", "X / Twitter", "Other"];
 export const OUTCOMES = ["Rejected", "No response", "Role closed", "Withdrew", "Declined offer", "Accepted"];
 
@@ -36,7 +37,7 @@ export interface Application {
   ref: string;
   company: string;
   role: string;
-  track: "fulltime" | "contract";
+  track: "fulltime" | "contract" | "freelance";
   source: string;
   stage: string;
   outcome: string;

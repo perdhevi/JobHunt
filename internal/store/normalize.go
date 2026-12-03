@@ -87,7 +87,7 @@ var (
 		"remote": true, "hybrid": true, "onsite": true, "apac": true, "emea": true, "latam": true,
 		"amer": true, "global": true, "worldwide": true, "asia": true, "europe": true, "us": true,
 		"usa": true, "uk": true, "the": true, "a": true, "an": true, "of": true, "and": true, "for": true,
-		"in": true, "at": true, "contract": true, "fulltime": true, "full": true, "time": true,
+		"in": true, "at": true, "contract": true, "freelance": true, "fulltime": true, "full": true, "time": true,
 	}
 )
 

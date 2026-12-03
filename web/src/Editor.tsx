@@ -125,7 +125,8 @@ export function Editor({ app, docs, email, onClose, onOpenOther, onSaved, onChan
           <Field id="track" label="Track">
             <select id="track" value={draft.track} onChange={(e) => set("track", e.target.value as Draft["track"])}>
               <option value="fulltime">Full-time</option>
-              <option value="contract">Contract / Upwork</option>
+              <option value="contract">Contract</option>
+              <option value="freelance">Freelance</option>
             </select>
           </Field>
           <Field id="source" label="Source">

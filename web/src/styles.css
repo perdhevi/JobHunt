@@ -81,6 +81,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,4vw,36px);let
 .chip{font-size:11px;border-radius:999px;padding:1px 8px;background:var(--sunk);color:var(--muted);font-weight:500;white-space:nowrap}
 .chip.ft{background:var(--accent-soft);color:var(--accent)}
 .chip.up{background:var(--info-soft);color:var(--info)}
+.chip.fl{background:var(--warn-soft);color:var(--warn)}
 .chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.bad{background:var(--bad-soft);color:var(--bad)}
 .chip.ex{border:1px dashed var(--muted);background:transparent}

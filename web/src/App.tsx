@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { api, Application, BuildInfo, Doc, fmtDay, OUTCOMES, region, Settings, Skip, skipLabel, STAGES } from "./api";
+import { api, Application, BuildInfo, Doc, fmtDay, OUTCOMES, region, Settings, Skip, skipLabel, STAGES, TRACK_LABEL } from "./api";
 import { Board, CardBody } from "./Board";
 import { Editor } from "./Editor";
 import { Documents } from "./Documents";
@@ -11,7 +11,7 @@ import { Radar } from "./Radar";
 
 const POLL_MS = 5000; // MCP clients write from other processes
 
-type Track = "all" | "fulltime" | "contract";
+type Track = "all" | "fulltime" | "contract" | "freelance";
 type View = "board" | "radar";
 
 function loadPref(key: string) {
@@ -32,7 +32,7 @@ function savePref(key: string, value: string) {
 
 function loadTrack(): Track {
   const t = loadPref("jh-track");
-  return t === "fulltime" || t === "contract" ? t : "all";
+  return t === "fulltime" || t === "contract" || t === "freelance" ? t : "all";
 }
 
 export default function App() {
@@ -218,7 +218,7 @@ export default function App() {
 
       <div className="bar">
         <div className="seg" role="group" aria-label="Track filter">
-          {(["all", "fulltime", "contract"] as Track[]).map((t) => (
+          {(["all", "fulltime", "contract", "freelance"] as Track[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -232,7 +232,7 @@ export default function App() {
                 }
               }}
             >
-              {t === "all" ? "All" : t === "fulltime" ? "Full-time" : "Contract / Upwork"}
+              {t === "all" ? "All" : TRACK_LABEL[t]}
             </button>
           ))}
         </div>

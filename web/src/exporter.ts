@@ -1,4 +1,4 @@
-import { Application, Doc, skipLabel, STAGES, today } from "./api";
+import { Application, Doc, skipLabel, STAGES, today, TRACK_LABEL } from "./api";
 
 export type Format = "md" | "csv" | "json";
 
@@ -33,7 +33,7 @@ function rows(apps: Application[], docs: Doc[], o: ExportOptions) {
       ref: a.ref,
       company: company(a),
       role: a.role,
-      track: a.track === "fulltime" ? "Full-time" : "Contract",
+      track: TRACK_LABEL[a.track],
       source: a.source,
       stage: stageName(a.stage),
       outcome: a.outcome,

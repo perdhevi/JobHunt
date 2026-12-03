@@ -201,6 +201,57 @@ UPDATE applications SET
     AND l.location <> '' AND l.location <> '(not stated)' LIMIT 1), ''),
   posted = COALESCE((SELECT l.posted FROM radar_leads l WHERE l.application_id = applications.id
     AND l.posted > '1990' LIMIT 1), '');
+`, `
+-- Freelance (Upwork and other marketplace gigs) as its own track, apart from
+-- contract roles. Rebuilt for the CHECK constraint, as in v3. Contract cards
+-- that came from Upwork move to freelance.
+CREATE TABLE applications_v6 (
+  id             TEXT PRIMARY KEY,
+  ref            TEXT NOT NULL,
+  company        TEXT NOT NULL,
+  role           TEXT NOT NULL,
+  track          TEXT NOT NULL CHECK (track IN ('fulltime','contract','freelance')),
+  source         TEXT NOT NULL DEFAULT '',
+  stage          TEXT NOT NULL CHECK (stage IN ('saved','applied','screening','interview','offer','closed','skipped')),
+  outcome        TEXT NOT NULL DEFAULT '',
+  applied        TEXT NOT NULL DEFAULT '',
+  comp           TEXT NOT NULL DEFAULT '',
+  next_step      TEXT NOT NULL DEFAULT '',
+  next_date      TEXT NOT NULL DEFAULT '',
+  contact        TEXT NOT NULL DEFAULT '',
+  url            TEXT NOT NULL DEFAULT '',
+  notes          TEXT NOT NULL DEFAULT '',
+  letter_id      TEXT NOT NULL DEFAULT '',
+  letter_text    TEXT NOT NULL DEFAULT '',
+  resume_id      TEXT NOT NULL DEFAULT '',
+  cover_file_id  TEXT REFERENCES files(id),
+  resume_file_id TEXT REFERENCES files(id),
+  skip_reason    TEXT NOT NULL DEFAULT '',
+  skip_note      TEXT NOT NULL DEFAULT '',
+  skipped        TEXT NOT NULL DEFAULT '',
+  url_key        TEXT NOT NULL DEFAULT '',
+  identity_key   TEXT NOT NULL DEFAULT '',
+  allow_dup      INTEGER NOT NULL DEFAULT 0,
+  version        INTEGER NOT NULL DEFAULT 1,
+  created_at     INTEGER NOT NULL,
+  updated_at     INTEGER NOT NULL,
+  location       TEXT NOT NULL DEFAULT '',
+  posted         TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO applications_v6 (id, ref, company, role, track, source, stage, outcome, applied, comp, next_step, next_date,
+  contact, url, notes, letter_id, letter_text, resume_id, cover_file_id, resume_file_id, skip_reason, skip_note, skipped,
+  url_key, identity_key, allow_dup, version, created_at, updated_at, location, posted)
+SELECT id, ref, company, role,
+  CASE WHEN track = 'contract' AND (lower(source) = 'upwork' OR url_key LIKE 'upwork:%') THEN 'freelance' ELSE track END,
+  source, stage, outcome, applied, comp, next_step, next_date,
+  contact, url, notes, letter_id, letter_text, resume_id, cover_file_id, resume_file_id, skip_reason, skip_note, skipped,
+  url_key, identity_key, allow_dup, version, created_at, updated_at, location, posted FROM applications;
+DROP TABLE applications;
+ALTER TABLE applications_v6 RENAME TO applications;
+CREATE UNIQUE INDEX applications_url_key ON applications(url_key) WHERE url_key <> '' AND allow_dup = 0;
+CREATE UNIQUE INDEX applications_identity_key ON applications(identity_key) WHERE identity_key <> '' AND allow_dup = 0;
+CREATE INDEX applications_ref ON applications(ref);
+CREATE INDEX applications_stage ON applications(stage);
 `}
 
 // Sentinel errors, mapped to HTTP statuses and MCP results by the callers.

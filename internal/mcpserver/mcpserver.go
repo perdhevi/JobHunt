@@ -134,7 +134,7 @@ type addIn struct {
 	Company         string `json:"company" jsonschema:"company or client name"`
 	Role            string `json:"role" jsonschema:"role title"`
 	URL             string `json:"url,omitempty" jsonschema:"job post link"`
-	Track           string `json:"track,omitempty" jsonschema:"fulltime (default) or contract"`
+	Track           string `json:"track,omitempty" jsonschema:"fulltime (default), contract, or freelance (Upwork and other marketplace gigs)"`
 	Source          string `json:"source,omitempty" jsonschema:"where it was found, such as LinkedIn or Upwork"`
 	Stage           string `json:"stage,omitempty" jsonschema:"saved (default), applied, screening, interview, offer, closed or skipped"`
 	SkipReason      string `json:"skip_reason,omitempty" jsonschema:"with stage skipped: rate, location, timezone, seniority, language, not_interested or other"`
@@ -239,7 +239,7 @@ func (h *handlers) get(ctx context.Context, _ *mcp.CallToolRequest, in getIn) (*
 
 type listIn struct {
 	Stage string `json:"stage,omitempty" jsonschema:"filter by stage"`
-	Track string `json:"track,omitempty" jsonschema:"filter by track: fulltime or contract"`
+	Track string `json:"track,omitempty" jsonschema:"filter by track: fulltime, contract or freelance"`
 	Query string `json:"query,omitempty" jsonschema:"text to find"`
 	Limit int    `json:"limit,omitempty" jsonschema:"maximum results, default 50"`
 }
