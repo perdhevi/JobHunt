@@ -26,6 +26,22 @@ type Server struct {
 	UI     fs.FS
 	MCP    http.Handler
 	Radar  *radar.Radar
+	Build  BuildInfo
+}
+
+// BuildInfo names the running build, so you can tell whether a deploy took.
+type BuildInfo struct {
+	Version string `json:"version"`
+	Commit  string `json:"commit"` // short git hash, or "dev" for an unstamped build
+	Built   string `json:"built"`  // YYYY-MM-DD, blank when unknown
+}
+
+func (b BuildInfo) String() string {
+	s := "jobhunt " + b.Version + " (" + b.Commit
+	if b.Built != "" {
+		s += ", built " + b.Built
+	}
+	return s + ")"
 }
 
 // Handler assembles the routes for the loopback listener.
@@ -50,6 +66,9 @@ func (s *Server) Routes() http.Handler {
 	m.HandleFunc("POST /api/files", s.uploadFile)
 	m.HandleFunc("GET /api/files/{id}", s.getFile)
 	m.HandleFunc("GET /api/settings", s.getSettings)
+	m.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, s.Build)
+	})
 	m.HandleFunc("PUT /api/settings", s.putSettings)
 	m.HandleFunc("GET /api/skip-reasons", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, store.SkipReasons)

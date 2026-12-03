@@ -55,6 +55,8 @@ export interface Application {
   skipReason: string;
   skipNote: string;
   skipped: string;
+  location: string; // as the post states it
+  posted: string; // YYYY-MM-DD, the day the post went up
   version: number;
   createdAt: number;
   updatedAt: number;
@@ -110,6 +112,13 @@ export interface Settings {
   configPath: string;
   docker: boolean;
   dbPathFixed: boolean; // JOBHUNT_DB picks the database, as on a VPS
+}
+
+// The running server's build, so a deploy can be checked from the board.
+export interface BuildInfo {
+  version: string;
+  commit: string; // short git hash, or "dev"
+  built: string; // YYYY-MM-DD, blank when unknown
 }
 
 export interface Skip {
@@ -317,6 +326,7 @@ export const api = {
   settings: () => request<Settings>("GET", "/api/settings"),
   saveSettings: (s: { email?: string; dbPath?: string }) => request<Settings>("PUT", "/api/settings", s),
   session: () => request<{ remote: boolean }>("GET", "/api/session"),
+  version: () => request<BuildInfo>("GET", "/api/version"),
   async upload(file: File): Promise<FileMeta> {
     const fd = new FormData();
     fd.append("file", file);
@@ -347,4 +357,26 @@ export const fmtDay = (s: string) => (s ? new Date(s + "T00:00:00").toLocaleDate
 export function taggedEmail(base: string, ref: string) {
   const m = (base || "").trim().match(/^([^@+\s]+)(?:\+[^@]*)?@([^@\s]+)$/);
   return m ? `${m[1]}+${ref}@${m[2]}` : "";
+}
+
+// Where a job sits relative to home. "local" is Indonesia; anything else that
+// names a place, including "Remote" without a country, is "abroad".
+export type Region = "local" | "abroad" | "unknown";
+
+const LOCAL = /indonesia|indo|jakarta|jabodetabek|bandung|surabaya|yogyakarta|jogja|semarang|medan|bali|denpasar|tangerang|bekasi|depok|bogor|makassar|malang|batam|wib/i;
+
+export function region(location: string): Region {
+  const l = location.trim();
+  if (!l) return "unknown";
+  return LOCAL.test(l) ? "local" : "abroad";
+}
+
+export const REGION_LABEL: Record<Region, string> = { local: "Indonesia", abroad: "Worldwide / abroad", unknown: "Location unknown" };
+
+// The day a card counts from when sorting by age: when the post went up, or,
+// without that, when it was added here.
+export function openedDay(a: Pick<Application, "posted" | "createdAt">) {
+  if (a.posted) return a.posted;
+  const d = new Date(a.createdAt);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

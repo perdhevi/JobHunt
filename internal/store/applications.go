@@ -93,6 +93,9 @@ type Application struct {
 	ResumeID   string `json:"resumeId"`
 	CoverFile  *File  `json:"coverFile"`
 	ResumeFile *File  `json:"resumeFile"`
+	// Where the job is, as the post states it, and the day the post went up.
+	Location string `json:"location"`
+	Posted   string `json:"posted"`
 	// Set only in the skipped stage: a SkipReasons key, the details, and the day.
 	SkipReason string `json:"skipReason"`
 	SkipNote   string `json:"skipNote"`
@@ -149,7 +152,7 @@ func dueReason(a *Application) string {
 		}
 		return "Overdue since " + fmtDay(a.NextDate) + ": " + step
 	}
-	if a.Stage == "applied" && a.NextDate == "" && a.Applied != "" {
+	if a.Stage == "applied" && a.NextDate == "" && a.Applied != "" && !skipNudge(a) {
 		if t, err := time.ParseInLocation("2006-01-02", a.Applied, time.Local); err == nil {
 			n, _ := time.ParseInLocation("2006-01-02", now, time.Local)
 			if d := int(n.Sub(t).Hours() / 24); d >= NudgeDays {
@@ -187,7 +190,8 @@ func (a *Application) clean() error {
 	if !valid {
 		return fmt.Errorf("%w: stage must be one of %s", ErrInvalid, strings.Join(Stages, ", "))
 	}
-	for name, d := range map[string]string{"applied": a.Applied, "nextDate": a.NextDate, "skipped": a.Skipped} {
+	a.Location = strings.TrimSpace(a.Location)
+	for name, d := range map[string]string{"applied": a.Applied, "nextDate": a.NextDate, "skipped": a.Skipped, "posted": a.Posted} {
 		if d != "" {
 			if _, err := time.Parse("2006-01-02", d); err != nil {
 				return fmt.Errorf("%w: %s must be YYYY-MM-DD", ErrInvalid, name)
@@ -248,7 +252,7 @@ func cleanLink(raw string) (string, error) {
 
 const appColumns = `a.id, a.ref, a.company, a.role, a.track, a.source, a.stage, a.outcome, a.applied, a.comp,
 	a.next_step, a.next_date, a.contact, a.url, a.notes, a.letter_id, a.letter_text, a.resume_id,
-	a.skip_reason, a.skip_note, a.skipped, a.version, a.created_at, a.updated_at,
+	a.skip_reason, a.skip_note, a.skipped, a.location, a.posted, a.version, a.created_at, a.updated_at,
 	cf.id, cf.name, cf.size, cf.type, rf.id, rf.name, rf.size, rf.type
 	FROM applications a
 	LEFT JOIN files cf ON cf.id = a.cover_file_id
@@ -262,7 +266,7 @@ func scanApp(r scanner) (Application, error) {
 	var cSize, rSize sql.NullInt64
 	err := r.Scan(&a.ID, &a.Ref, &a.Company, &a.Role, &a.Track, &a.Source, &a.Stage, &a.Outcome, &a.Applied, &a.Comp,
 		&a.NextStep, &a.NextDate, &a.Contact, &a.URL, &a.Notes, &a.LetterID, &a.LetterText, &a.ResumeID,
-		&a.SkipReason, &a.SkipNote, &a.Skipped, &a.Version, &a.CreatedAt, &a.UpdatedAt,
+		&a.SkipReason, &a.SkipNote, &a.Skipped, &a.Location, &a.Posted, &a.Version, &a.CreatedAt, &a.UpdatedAt,
 		&cID, &cName, &cSize, &cType, &rID, &rName, &rSize, &rType)
 	if err != nil {
 		return a, err
@@ -529,11 +533,11 @@ func insertApp(ctx context.Context, tx *sql.Tx, a *Application, allowDup int) er
 	_, err := tx.ExecContext(ctx, `INSERT INTO applications
 		(id, ref, company, role, track, source, stage, outcome, applied, comp, next_step, next_date, contact, url, notes,
 		 letter_id, letter_text, resume_id, cover_file_id, resume_file_id, skip_reason, skip_note, skipped,
-		 url_key, identity_key, allow_dup, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		 location, posted, url_key, identity_key, allow_dup, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		a.ID, a.Ref, a.Company, a.Role, a.Track, a.Source, a.Stage, a.Outcome, a.Applied, a.Comp, a.NextStep, a.NextDate,
 		a.Contact, a.URL, a.Notes, a.LetterID, a.LetterText, a.ResumeID, fileIDArg(a.CoverFile), fileIDArg(a.ResumeFile),
-		a.SkipReason, a.SkipNote, a.Skipped,
+		a.SkipReason, a.SkipNote, a.Skipped, a.Location, a.Posted,
 		URLKey(a.URL), IdentityKey(a.Company, a.Role), allowDup, a.CreatedAt, a.UpdatedAt)
 	return err
 }
@@ -569,11 +573,11 @@ func (s *Store) Update(ctx context.Context, a Application, force bool) (Applicat
 		_, err = tx.ExecContext(ctx, `UPDATE applications SET
 			company=?, role=?, track=?, source=?, stage=?, outcome=?, applied=?, comp=?, next_step=?, next_date=?, contact=?,
 			url=?, notes=?, letter_id=?, letter_text=?, resume_id=?, cover_file_id=?, resume_file_id=?,
-			skip_reason=?, skip_note=?, skipped=?, url_key=?, identity_key=?,
+			skip_reason=?, skip_note=?, skipped=?, location=?, posted=?, url_key=?, identity_key=?,
 			allow_dup=`+allowDup+`, version=version+1, updated_at=? WHERE id=?`,
 			a.Company, a.Role, a.Track, a.Source, a.Stage, a.Outcome, a.Applied, a.Comp, a.NextStep, a.NextDate, a.Contact,
 			a.URL, a.Notes, a.LetterID, a.LetterText, a.ResumeID, fileIDArg(a.CoverFile), fileIDArg(a.ResumeFile),
-			a.SkipReason, a.SkipNote, a.Skipped, URLKey(a.URL), IdentityKey(a.Company, a.Role), time.Now().UnixMilli(), a.ID)
+			a.SkipReason, a.SkipNote, a.Skipped, a.Location, a.Posted, URLKey(a.URL), IdentityKey(a.Company, a.Role), time.Now().UnixMilli(), a.ID)
 		if isUniqueViolation(err) {
 			return fmt.Errorf("%w: another record already has this link or company and role", ErrConflict)
 		}

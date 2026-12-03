@@ -93,3 +93,15 @@ func TestLoopbackGuard(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionEndpoint(t *testing.T) {
+	srv := &Server{Build: BuildInfo{Version: "0.1.0", Commit: "abc1234", Built: "2026-12-03"}}
+	rec := httptest.NewRecorder()
+	srv.Routes().ServeHTTP(rec, httptest.NewRequest("GET", "/api/version", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"commit":"abc1234"`) {
+		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+	}
+	if got := srv.Build.String(); got != "jobhunt 0.1.0 (abc1234, built 2026-12-03)" {
+		t.Fatalf("String() = %q", got)
+	}
+}

@@ -237,7 +237,8 @@ func (s *Store) ActOnLead(ctx context.Context, uid string, act LeadAction, mode 
 		return CreateResult{}, err
 	}
 	a := Application{Company: l.Company, Role: l.Title, URL: l.URL, Source: l.SourceName, Stage: act.Stage,
-		Comp: l.Salary, Notes: leadNotes(l), SkipReason: act.SkipReason, SkipNote: act.SkipNote}
+		Comp: l.Salary, Notes: leadNotes(l), SkipReason: act.SkipReason, SkipNote: act.SkipNote,
+		Location: leadLocation(l), Posted: leadPosted(l)}
 	if act.Stage == "applied" {
 		a.Applied = today()
 	}
@@ -290,9 +291,35 @@ func leadNotes(l Lead) string {
 	return b.String()
 }
 
-// LinkLead points a lead at an application, as the Radar importer does.
+// leadLocation is the lead's location, or blank when the listing didn't say.
+func leadLocation(l Lead) string {
+	if l.Location == "(not stated)" {
+		return ""
+	}
+	return l.Location
+}
+
+// leadPosted is the day the listing went up, or blank when the board gave none.
+func leadPosted(l Lead) string {
+	if _, err := time.Parse("2006-01-02", l.Posted); err != nil || l.Posted < "1990" {
+		return ""
+	}
+	return l.Posted
+}
+
+// LinkLead points a lead at an application, as the Radar importer does, and
+// fills the application's location and posted day from it if they're blank.
 func (s *Store) LinkLead(ctx context.Context, uid, appID string) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE radar_leads SET application_id = ? WHERE uid = ?", appID, uid)
+	if _, err := s.db.ExecContext(ctx, "UPDATE radar_leads SET application_id = ? WHERE uid = ?", appID, uid); err != nil {
+		return err
+	}
+	l, err := s.GetLead(ctx, uid)
+	if err != nil {
+		return nil // the link is what matters
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE applications SET
+		location = CASE WHEN location = '' THEN ? ELSE location END,
+		posted = CASE WHEN posted = '' THEN ? ELSE posted END WHERE id = ?`, leadLocation(l), leadPosted(l), appID)
 	return err
 }
 
