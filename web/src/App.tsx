@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { api, Application, Doc, OUTCOMES, region, Settings, Skip, skipLabel, STAGES } from "./api";
+import { api, Application, BuildInfo, Doc, fmtDay, OUTCOMES, region, Settings, Skip, skipLabel, STAGES } from "./api";
 import { Board, CardBody } from "./Board";
 import { Editor } from "./Editor";
 import { Documents } from "./Documents";
@@ -40,6 +40,7 @@ export default function App() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [remote, setRemote] = useState(false);
+  const [build, setBuild] = useState<BuildInfo | null>(null);
   const [track, setTrack] = useState<Track>(loadTrack);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState({ msg: "Connecting…", err: false });
@@ -69,6 +70,7 @@ export default function App() {
     refresh();
     api.settings().then(setSettings).catch(() => {});
     api.session().then((s) => setRemote(s.remote)).catch(() => {});
+    api.version().then(setBuild).catch(() => {});
     // A tab left open in the background would otherwise poll all day.
     // Coming back to it refreshes at once.
     const t = setInterval(() => !document.hidden && refresh(), POLL_MS);
@@ -139,7 +141,14 @@ export default function App() {
     <div className="wrap">
       <header className="top">
         <div>
-          <h1>Job Hunt Pipeline</h1>
+          <h1>
+            Job Hunt Pipeline
+            {build && (
+              <span className="build" title={`Version ${build.version}, commit ${build.commit}${build.built ? `, built ${build.built}` : ""}`}>
+                v{build.version} · {build.commit}{build.built ? ` · ${fmtDay(build.built)}` : ""}
+              </span>
+            )}
+          </h1>
           <p className="sub">
             {view === "board"
               ? "Every application, from saved lead to signed offer. Drag cards between stages. Agents connected over MCP show up here within seconds."

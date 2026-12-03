@@ -28,6 +28,18 @@ import (
 
 const version = "0.1.0"
 
+// commit and built name the exact build, so the board can show which code is
+// running. The Docker build and scripts/build.ps1 set them with -ldflags -X.
+var (
+	commit = "dev"
+	built  = ""
+)
+
+// buildInfo is the version line shown on the board and by "jobhunt version".
+func buildInfo() api.BuildInfo {
+	return api.BuildInfo{Version: version, Commit: commit, Built: built}
+}
+
 const usage = `jobhunt %s
 
   jobhunt serve [--open]        run the board at the configured address
@@ -41,6 +53,7 @@ const usage = `jobhunt %s
   jobhunt backup [file.tar]     write the database and attachments as a tar
                                 archive, to stdout by default, while serving
   jobhunt health                ask the running server whether it's healthy
+  jobhunt version               show which build this is
   jobhunt radar run [--fixtures <dir>] [--all] [--dry-run]
                                 check the job boards now (serve does this daily)
   jobhunt radar import <job-radar folder>
@@ -79,6 +92,8 @@ func main() {
 		err = backupCmd(args)
 	case "health":
 		err = healthCmd()
+	case "version":
+		fmt.Println(buildInfo())
 	case "radar":
 		err = radarCmd(args)
 	default:
@@ -124,7 +139,7 @@ func serve(args []string) error {
 	h := mcpserver.HTTPHandler(mcpserver.New(s, version))
 	rd := &radar.Radar{Store: s}
 	srv := &http.Server{
-		Handler:           (&api.Server{Store: s, Config: cfg, UI: ui, MCP: h, Radar: rd}).Handler(),
+		Handler:           (&api.Server{Store: s, Config: cfg, UI: ui, MCP: h, Radar: rd, Build: buildInfo()}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
@@ -146,7 +161,7 @@ func serve(args []string) error {
 		opts := remote.Options{PublicURL: rc.PublicURL, Password: rc.Password, Token: rc.Token,
 			RedirectHosts: rc.RedirectHosts, State: s}
 		if rc.Board {
-			opts.Board = (&api.Server{Store: s, Config: cfg, UI: ui, Radar: rd}).Routes()
+			opts.Board = (&api.Server{Store: s, Config: cfg, UI: ui, Radar: rd, Build: buildInfo()}).Routes()
 		}
 		if opts.OAuth() {
 			if opts.Secret, err = config.AuthSecret(); err != nil {

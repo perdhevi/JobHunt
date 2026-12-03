@@ -363,10 +363,18 @@ Then delete the `.env` file in the project folder, which only records the drive 
 
 ## Day to day
 
-**Deploy an update.** Push from your PC, then **(VPS)**. `--pull` fetches the latest Node, Go and Alpine base images, so the build picks up their security fixes:
+**Deploy an update.** Merge into main on GitHub, [back up](#back-up), then run the update script **(VPS)**. It pulls main, keeps the running image as `jobhunt:previous`, builds a new one stamped with the commit (fetching the latest Node, Go and Alpine base images for their security fixes), restarts only jobhunt, and waits until it's healthy:
 
 ```bash
-cd ~/jobhunt && git pull && cd deploy && docker compose build --pull && docker compose up -d --remove-orphans
+bash ~/jobhunt/deploy/update.sh
+```
+
+It ends by printing the running build, such as `jobhunt 0.1.0 (0adbfee, built 2026-12-03)`. The board's header shows the same commit, so you can tell at a glance which code is live; `dev` there means the image was built without the script. Check it against the newest commit on main: `git -C ~/jobhunt log -1 --oneline`.
+
+**Roll back** to the image that ran before the last update **(VPS)**. If that update changed the database's schema, the older image refuses to open it: restore the backup taken before the update first, as in [Back up](#back-up).
+
+```bash
+cd ~/jobhunt/deploy && docker tag jobhunt:previous jobhunt:local && docker compose up -d --no-deps jobhunt
 ```
 
 ### Back up

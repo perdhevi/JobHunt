@@ -20,7 +20,12 @@ x-logging: &logging
 
 services:
   jobhunt:
-    build: ..
+    build:
+      context: ..
+      # Set by update.sh, so the board's header shows the deployed commit.
+      args:
+        JOBHUNT_COMMIT: ${JOBHUNT_COMMIT:-dev}
+        JOBHUNT_BUILT: ${JOBHUNT_BUILT:-}
     image: jobhunt:local
     restart: unless-stopped
     init: true

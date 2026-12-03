@@ -114,6 +114,13 @@ export interface Settings {
   dbPathFixed: boolean; // JOBHUNT_DB picks the database, as on a VPS
 }
 
+// The running server's build, so a deploy can be checked from the board.
+export interface BuildInfo {
+  version: string;
+  commit: string; // short git hash, or "dev"
+  built: string; // YYYY-MM-DD, blank when unknown
+}
+
 export interface Skip {
   reason: string;
   note: string;
@@ -319,6 +326,7 @@ export const api = {
   settings: () => request<Settings>("GET", "/api/settings"),
   saveSettings: (s: { email?: string; dbPath?: string }) => request<Settings>("PUT", "/api/settings", s),
   session: () => request<{ remote: boolean }>("GET", "/api/session"),
+  version: () => request<BuildInfo>("GET", "/api/version"),
   async upload(file: File): Promise<FileMeta> {
     const fd = new FormData();
     fd.append("file", file);

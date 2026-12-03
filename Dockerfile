@@ -16,7 +16,11 @@ COPY cmd cmd
 COPY internal internal
 COPY web/embed.go web/embed.go
 COPY --from=web /src/web/dist web/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /jobhunt ./cmd/jobhunt
+# Stamp the build so the board shows which code runs. deploy/update.sh passes
+# the git commit; .git itself stays out of the build context.
+ARG JOBHUNT_COMMIT=dev
+ARG JOBHUNT_BUILT=
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.commit=${JOBHUNT_COMMIT} -X main.built=${JOBHUNT_BUILT}" -o /jobhunt ./cmd/jobhunt
 
 FROM alpine:3.22
 # /run/jobhunt holds the board's socket on a VPS (deploy/compose.yaml), and
