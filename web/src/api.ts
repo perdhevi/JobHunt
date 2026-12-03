@@ -4,6 +4,7 @@ export const STAGES = [
   { id: "screening", name: "Screening" },
   { id: "interview", name: "Interviewing" },
   { id: "offer", name: "Offer" },
+  { id: "dormant", name: "Dormant" },
   { id: "closed", name: "Closed" },
   { id: "skipped", name: "Skipped" },
 ] as const;

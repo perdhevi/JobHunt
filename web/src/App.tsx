@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { api, Application, BuildInfo, Doc, fmtDay, OUTCOMES, region, Settings, Skip, skipLabel, STAGES, TRACK_LABEL } from "./api";
-import { Board, CardBody } from "./Board";
+import { Board, CardBody, isCollapsed } from "./Board";
 import { Editor } from "./Editor";
 import { Documents } from "./Documents";
 import { ExportPanel } from "./ExportPanel";
@@ -97,7 +97,7 @@ export default function App() {
     const sent = visible.filter((a) => a.sent);
     const replied = sent.filter((a) => a.replied);
     return {
-      inFlight: sent.filter((a) => a.stage !== "closed").length,
+      inFlight: sent.filter((a) => a.stage !== "closed" && a.stage !== "dormant").length,
       interviews: visible.filter((a) => a.stage === "interview").length,
       sent: sent.length,
       replied: replied.length,
@@ -259,7 +259,7 @@ export default function App() {
 
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
         <Board apps={visible} docs={docs} onOpen={(id) => setEditor({ id })} showSkipped={showSkipped || dragging !== null} />
-        <DragOverlay dropAnimation={null}>{dragging && <div className={"card overlay reg-" + region(dragging.location)}><CardBody a={dragging} docs={docs} /></div>}</DragOverlay>
+        <DragOverlay dropAnimation={null}>{dragging && <div className={"card overlay reg-" + region(dragging.location) + (isCollapsed(dragging.id) ? " small" : "")}><CardBody a={dragging} docs={docs} collapsed={isCollapsed(dragging.id)} /></div>}</DragOverlay>
       </DndContext>
       </>
       )}

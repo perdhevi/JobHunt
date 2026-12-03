@@ -86,6 +86,21 @@ function saveHidden(v: string[]) {
   }
 }
 
+// Cards folded down to company, role and applied date, by id. Saved across visits.
+const COLLAPSED_KEY = "jh-collapsed-cards";
+
+function loadCollapsed(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+// isCollapsed lets the drag overlay draw a card the way it sits on the board.
+export const isCollapsed = (id: string) => loadCollapsed().includes(id);
+
 function sorter(key: SortKey) {
   const opened = (x: Application, y: Application) => openedDay(x).localeCompare(openedDay(y)) || x.createdAt - y.createdAt;
   switch (key) {
@@ -117,6 +132,16 @@ export function Board({ apps, docs, onOpen, showSkipped }: { apps: Application[]
     saveHidden(next);
   };
   const folded = (id: string) => hidden.includes(id);
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const toggleCard = (id: string) => {
+    const next = collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id];
+    setCollapsed(next);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+    } catch {
+      /* storage may be blocked */
+    }
+  };
   const open = stages.filter((s) => !folded(s.id)).length;
   return (
     <div className="board-scroll">
@@ -134,7 +159,7 @@ export function Board({ apps, docs, onOpen, showSkipped }: { apps: Application[]
           return (
             <Column key={s.id} id={s.id} name={s.name} shown={items.length} total={all.length} view={view} onView={(v) => setView(s.id, v)} folded={folded(s.id)} onFold={() => toggleLane(s.id)}>
               {items.length ? (
-                items.map((a) => <Card key={a.id} a={a} docs={docs} onOpen={onOpen} />)
+                items.map((a) => <Card key={a.id} a={a} docs={docs} onOpen={onOpen} collapsed={collapsed.includes(a.id)} onCollapse={() => toggleCard(a.id)} />)
               ) : (
                 <div className="empty">{all.length ? "No cards match this filter" : "Nothing here"}</div>
               )}
@@ -206,12 +231,12 @@ function Column({ id, name, shown, total, view, onView, folded, onFold, children
   );
 }
 
-function Card({ a, docs, onOpen }: { a: Application; docs: Doc[]; onOpen: (id: string) => void }) {
+function Card({ a, docs, onOpen, collapsed, onCollapse }: { a: Application; docs: Doc[]; onOpen: (id: string) => void; collapsed: boolean; onCollapse: () => void }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: a.id });
   return (
     <div
       ref={setNodeRef}
-      className={"card reg-" + region(a.location) + (isDragging ? " dragging" : "")}
+      className={"card reg-" + region(a.location) + (a.stage === "dormant" ? " quiet" : "") + (collapsed ? " small" : "") + (isDragging ? " dragging" : "")}
       onClick={() => onOpen(a.id)}
       onKeyDown={(e) => {
         if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
@@ -223,18 +248,54 @@ function Card({ a, docs, onOpen }: { a: Application; docs: Doc[]; onOpen: (id: s
       {...attributes}
       role="button"
     >
-      <CardBody a={a} docs={docs} />
+      <CardBody a={a} docs={docs} collapsed={collapsed} onCollapse={onCollapse} />
     </div>
   );
 }
 
-export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
-  const late = !!a.nextDate && a.nextDate <= today() && a.stage !== "closed";
+export function CardBody({ a, docs, collapsed = false, onCollapse }: { a: Application; docs: Doc[]; collapsed?: boolean; onCollapse?: () => void }) {
+  const late = !!a.nextDate && a.nextDate <= today() && a.stage !== "closed" && a.stage !== "dormant";
   const d = daysSince(a.applied);
   const letter = docName(docs, a.letterId);
   const resume = docName(docs, a.resumeId);
   const link = webLink(a.url);
   const reg = region(a.location);
+  const status = a.stage === "skipped" ? "Skipped " + shortDay(a.skipped) : a.applied ? "Applied " + shortDay(a.applied) : a.posted ? "Posted " + shortDay(a.posted) : "Not applied yet";
+  const age = d != null && a.stage !== "closed" && a.stage !== "skipped" ? d + "d" : "";
+  const fold = onCollapse && (
+    <button
+      type="button"
+      className="card-fold"
+      title={collapsed ? "Show details" : "Show less"}
+      aria-label={(collapsed ? "Show details for " : "Show less for ") + a.company}
+      aria-expanded={!collapsed}
+      onClick={(e) => {
+        e.stopPropagation();
+        onCollapse();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {collapsed ? "▸" : "▾"}
+    </button>
+  );
+  if (collapsed) {
+    return (
+      <>
+        <div className="card-h">
+          <div className="card-t">
+            <div className="co">{a.company}</div>
+            <div className="ro clamp2" title={a.role}>{a.role}</div>
+          </div>
+          {fold}
+        </div>
+        <div className="meta">
+          <span>{status}</span>
+          <span>{age}</span>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <div className="card-h">
@@ -256,6 +317,7 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
             ↗
           </a>
         )}
+        {fold}
       </div>
       <div className="chips">
         {a.location && (
@@ -281,8 +343,8 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
       </div>
       {a.stage === "skipped" && a.skipNote && <div className="skipnote clamp" title={a.skipNote}>{a.skipNote}</div>}
       <div className="meta">
-        <span>{a.stage === "skipped" ? "Skipped " + shortDay(a.skipped) : a.applied ? "Applied " + shortDay(a.applied) : a.posted ? "Posted " + shortDay(a.posted) : "Not applied yet"}</span>
-        <span>{d != null && a.stage !== "closed" && a.stage !== "skipped" ? d + "d" : ""}</span>
+        <span>{status}</span>
+        <span>{age}</span>
       </div>
       <div className="ref">
         <span>+{a.ref}</span>

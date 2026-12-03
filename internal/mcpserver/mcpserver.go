@@ -136,7 +136,7 @@ type addIn struct {
 	URL             string `json:"url,omitempty" jsonschema:"job post link"`
 	Track           string `json:"track,omitempty" jsonschema:"fulltime (default), contract, or freelance (Upwork and other marketplace gigs)"`
 	Source          string `json:"source,omitempty" jsonschema:"where it was found, such as LinkedIn or Upwork"`
-	Stage           string `json:"stage,omitempty" jsonschema:"saved (default), applied, screening, interview, offer, closed or skipped"`
+	Stage           string `json:"stage,omitempty" jsonschema:"saved (default), applied, screening, interview, offer, dormant, closed or skipped"`
 	SkipReason      string `json:"skip_reason,omitempty" jsonschema:"with stage skipped: rate, location, timezone, seniority, language, not_interested or other"`
 	SkipNote        string `json:"skip_note,omitempty" jsonschema:"with stage skipped: why, in the user's words; required for other"`
 	Comp            string `json:"comp,omitempty" jsonschema:"salary or rate"`
@@ -190,7 +190,7 @@ func (h *handlers) markSent(ctx context.Context, _ *mcp.CallToolRequest, in mark
 
 type updateIn struct {
 	IDOrRef     string  `json:"id_or_ref" jsonschema:"application id or reference code"`
-	Stage       *string `json:"stage,omitempty" jsonschema:"saved, applied, screening, interview, offer, closed or skipped (prefer skip_application)"`
+	Stage       *string `json:"stage,omitempty" jsonschema:"saved, applied, screening, interview, offer, dormant (gone quiet: no longer comes due, can move back), closed or skipped (prefer skip_application)"`
 	SkipReason  *string `json:"skip_reason,omitempty" jsonschema:"with stage skipped: the reason key"`
 	SkipNote    *string `json:"skip_note,omitempty" jsonschema:"with stage skipped: why"`
 	Outcome     *string `json:"outcome,omitempty" jsonschema:"closing reason, such as Rejected, No response, Withdrew, Declined offer, Accepted"`

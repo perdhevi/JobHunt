@@ -14,9 +14,11 @@ import (
 // NudgeDays is how long an application can sit in Applied before it is flagged.
 const NudgeDays = 7
 
-// Stages lists the pipeline columns in board order. "skipped" is a decision not
-// to apply, kept so the same job isn't picked up again.
-var Stages = []string{"saved", "applied", "screening", "interview", "offer", "closed", "skipped"}
+// Stages lists the pipeline columns in board order. "dormant" parks an
+// application that has gone quiet: it stops coming due but keeps its next step,
+// so it can move back if the company writes. "skipped" is a decision not to
+// apply, kept so the same job isn't picked up again.
+var Stages = []string{"saved", "applied", "screening", "interview", "offer", "dormant", "closed", "skipped"}
 
 // SkipReason is why a job was skipped. "other" needs details.
 type SkipReason struct {
@@ -138,7 +140,7 @@ func (a *Application) derive() {
 }
 
 func dueReason(a *Application) string {
-	if a.Stage == "closed" || a.Stage == "skipped" {
+	if a.Stage == "closed" || a.Stage == "skipped" || a.Stage == "dormant" {
 		return ""
 	}
 	step := a.NextStep
@@ -688,7 +690,7 @@ func Summarize(apps []Application) Summary {
 		s.ByStage[a.Stage]++
 		if a.Sent {
 			s.Sent++
-			if a.Stage != "closed" && a.Stage != "skipped" {
+			if a.Stage != "closed" && a.Stage != "skipped" && a.Stage != "dormant" {
 				s.InFlight++
 			}
 			if a.Replied {
