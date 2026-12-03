@@ -355,6 +355,9 @@ export function daysSince(s: string) {
 
 export const fmtDay = (s: string) => (s ? new Date(s + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
 
+// "2026-11-28" → "26/11/28", for tight spots on a card.
+export const shortDay = (s: string) => (s ? s.slice(2).replace(/-/g, "/") : "");
+
 export function taggedEmail(base: string, ref: string) {
   const m = (base || "").trim().match(/^([^@+\s]+)(?:\+[^@]*)?@([^@\s]+)$/);
   return m ? `${m[1]}+${ref}@${m[2]}` : "";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { Application, daysSince, Doc, fmtDay, openedDay, region, Region, REGION_LABEL, skipLabel, STAGES, today, TRACK_LABEL } from "./api";
+import { Application, daysSince, Doc, fmtDay, openedDay, region, Region, REGION_LABEL, skipLabel, shortDay, STAGES, today, TRACK_LABEL } from "./api";
 
 // webLink returns the job link only if it's http(s). The server refuses other
 // schemes, and this also covers records saved before it did: React 18 still
@@ -236,7 +236,12 @@ export function CardBody({ a, docs }: { a: Application; docs: Doc[] }) {
         <span>{a.stage === "skipped" ? "Skipped " + fmtDay(a.skipped) : a.applied ? "Applied " + fmtDay(a.applied) : a.posted ? "Posted " + fmtDay(a.posted) : "Not applied yet"}</span>
         <span>{d != null && a.stage !== "closed" && a.stage !== "skipped" ? d + "d" : ""}</span>
       </div>
-      <div className="ref">+{a.ref}</div>
+      <div className="ref">
+        <span>+{a.ref}</span>
+        <span title={(a.posted ? "Posted " : "Added ") + fmtDay(openedDay(a))}>
+          {a.posted ? "posted" : "added"} {shortDay(openedDay(a))}
+        </span>
+      </div>
       {(a.nextStep || a.nextDate) && (
         <div className={"next" + (late ? " late" : "")}>
           {a.nextStep || "Next step"}
